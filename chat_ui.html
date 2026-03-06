@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Group Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #0d0f14;
+    --bg-surface: #151820;
+    --bg-elevated: #1c2030;
+    --bg-hover: #242838;
+    --border: rgba(255, 255, 255, 0.06);
+    --border-active: rgba(120, 140, 255, 0.3);
+    --text-primary: #c8cdd8;
+    --text-secondary: #6b7394;
+    --text-muted: #434968;
+    --accent-blue: #7a8ef7;
+    --accent-purple: #b49af7;
+    --accent-green: #7ecf6a;
+    --accent-amber: #e0b050;
+    --accent-red: #e06070;
+    --accent-cyan: #5cc9d0;
+    --proposal: #7ecf6a;
+    --objection: #e06070;
+    --question: #e0b050;
+    --answer: #7a8ef7;
+    --consensus: #5cc9d0;
+    --statement: #6b7394;
+    --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+    --font-sans: 'DM Sans', -apple-system, sans-serif;
+    --radius: 6px;
+    --transition: 150ms ease;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* --- Layout --- */
+  .app {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    grid-template-rows: 48px 1fr;
+    height: 100vh;
+  }
+
+  /* --- Header --- */
+  .header {
+    grid-column: 1 / -1;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 16px;
+  }
+  .header h1 {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+  }
+  .header h1 span { color: var(--accent-blue); }
+
+  .header-tabs {
+    display: flex;
+    gap: 2px;
+    margin-left: 24px;
+    background: var(--bg-deep);
+    border-radius: var(--radius);
+    padding: 2px;
+  }
+  .header-tab {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    padding: 5px 14px;
+    border-radius: 4px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all var(--transition);
+  }
+  .header-tab:hover { color: var(--text-secondary); }
+  .header-tab.active {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+  }
+
+  .header .room-topic {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-left: auto;
+    font-family: var(--font-mono);
+  }
+  .header .connection-status {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent-green);
+    opacity: 0.8;
+    margin-left: 8px;
+  }
+  .header .connection-status.disconnected { background: var(--accent-red); }
+
+  /* --- Sidebar --- */
+  .sidebar {
+    background: var(--bg-surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 12px 0;
+  }
+  .sidebar-section {
+    padding: 0 14px;
+    margin-bottom: 16px;
+  }
+  .sidebar-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .sidebar-section h3 {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .sidebar-add-btn {
+    width: 18px; height: 18px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition);
+  }
+  .sidebar-add-btn:hover {
+    border-color: var(--border-active);
+    color: var(--accent-blue);
+    background: var(--bg-elevated);
+  }
+  .room-item, .agent-item {
+    padding: 6px 10px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-size: 13px;
+    transition: background var(--transition);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .room-item:hover, .agent-item:hover { background: var(--bg-hover); }
+  .room-item.active { background: var(--bg-elevated); border: 1px solid var(--border-active); }
+  .room-item .room-name { font-family: var(--font-mono); font-size: 12px; color: var(--text-primary); }
+  .room-item .room-count {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    background: var(--bg-deep);
+    padding: 1px 6px;
+    border-radius: 10px;
+  }
+  .agent-item .agent-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .agent-item .agent-name {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .agent-item .agent-role {
+    font-size: 10px;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* --- Views (chat / control panel) --- */
+  .view { display: none; overflow: hidden; }
+  .view.active { display: flex; flex-direction: column; }
+
+  /* --- Main area --- */
+  .main {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* --- Messages --- */
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .messages::-webkit-scrollbar { width: 6px; }
+  .messages::-webkit-scrollbar-track { background: transparent; }
+  .messages::-webkit-scrollbar-thumb { background: var(--bg-elevated); border-radius: 3px; }
+
+  .msg {
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    transition: background var(--transition);
+    max-width: 100%;
+  }
+  .msg:hover { background: var(--bg-surface); }
+  .msg-header {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 2px;
+  }
+  .msg-sender {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .msg-type {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    padding: 1px 6px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .msg-type.proposal  { color: var(--proposal); background: rgba(126, 207, 106, 0.1); }
+  .msg-type.objection { color: var(--objection); background: rgba(224, 96, 112, 0.1); }
+  .msg-type.question  { color: var(--question); background: rgba(224, 176, 80, 0.1); }
+  .msg-type.answer    { color: var(--answer); background: rgba(122, 142, 247, 0.1); }
+  .msg-type.consensus { color: var(--consensus); background: rgba(92, 201, 208, 0.1); }
+
+  .msg-reply {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .msg-reply:hover { color: var(--accent-blue); }
+  .msg-time {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-left: auto;
+  }
+  .msg-id {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+  .msg-content {
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--text-primary);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg-reactions {
+    display: flex;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .msg-reaction {
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 10px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    cursor: default;
+    font-family: var(--font-mono);
+  }
+
+  /* --- Composer --- */
+  .composer {
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border);
+    padding: 12px 20px;
+  }
+  .composer-controls {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+    align-items: center;
+  }
+  .composer select, .composer input[type="text"], .composer textarea {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    border-radius: var(--radius);
+    padding: 6px 10px;
+    outline: none;
+    transition: border-color var(--transition);
+  }
+  .composer select:focus, .composer input:focus, .composer textarea:focus {
+    border-color: var(--border-active);
+  }
+  .composer select { min-width: 120px; }
+  .composer .reply-indicator {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .composer .reply-indicator .clear-reply {
+    cursor: pointer;
+    color: var(--accent-red);
+    font-size: 14px;
+  }
+  .composer-row {
+    display: flex;
+    gap: 8px;
+  }
+  .composer textarea {
+    flex: 1;
+    resize: none;
+    height: 38px;
+    line-height: 1.5;
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+  }
+  .composer button, .cp-btn {
+    background: var(--accent-blue);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    padding: 0 20px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity var(--transition);
+    white-space: nowrap;
+  }
+  .composer button:hover, .cp-btn:hover { opacity: 0.85; }
+  .composer button:disabled, .cp-btn:disabled { opacity: 0.4; cursor: default; }
+
+  /* --- Empty state --- */
+  .empty-state {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  /* Agent colors */
+  .c0 { color: var(--accent-blue); }
+  .c1 { color: var(--accent-purple); }
+  .c2 { color: var(--accent-green); }
+  .c3 { color: var(--accent-amber); }
+  .c4 { color: var(--accent-red); }
+  .c5 { color: var(--accent-cyan); }
+
+  /* ================================================================
+     CONTROL PANEL
+     ================================================================ */
+
+  .control-panel {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+  }
+  .control-panel::-webkit-scrollbar { width: 6px; }
+  .control-panel::-webkit-scrollbar-track { background: transparent; }
+  .control-panel::-webkit-scrollbar-thumb { background: var(--bg-elevated); border-radius: 3px; }
+
+  /* --- Overview stats --- */
+  .cp-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .cp-stat {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    text-align: center;
+  }
+  .cp-stat-value {
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--accent-blue);
+    line-height: 1.2;
+  }
+  .cp-stat-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+  .cp-stat:nth-child(2) .cp-stat-value { color: var(--accent-purple); }
+  .cp-stat:nth-child(3) .cp-stat-value { color: var(--accent-green); }
+  .cp-stat:nth-child(4) .cp-stat-value { color: var(--accent-amber); }
+
+  /* --- Panel grid --- */
+  .cp-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .cp-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .cp-card-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .cp-card.full-width {
+    grid-column: 1 / -1;
+  }
+
+  /* --- Forms --- */
+  .cp-form { display: flex; flex-direction: column; gap: 10px; }
+  .cp-field { display: flex; flex-direction: column; gap: 4px; }
+  .cp-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .cp-input, .cp-select, .cp-textarea {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    border-radius: var(--radius);
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color var(--transition);
+  }
+  .cp-input:focus, .cp-select:focus, .cp-textarea:focus {
+    border-color: var(--border-active);
+  }
+  .cp-textarea {
+    resize: vertical;
+    min-height: 60px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+  }
+  .cp-btn {
+    padding: 8px 16px;
+    margin-top: 4px;
+    align-self: flex-start;
+  }
+  .cp-btn.danger {
+    background: var(--accent-red);
+  }
+  .cp-btn.secondary {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+  }
+  .cp-btn.secondary:hover {
+    border-color: var(--border-active);
+    color: var(--text-primary);
+  }
+
+  /* --- Feedback --- */
+  .cp-feedback {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 6px 10px;
+    border-radius: var(--radius);
+    margin-top: 6px;
+    display: none;
+  }
+  .cp-feedback.success {
+    display: block;
+    color: var(--accent-green);
+    background: rgba(126, 207, 106, 0.08);
+    border: 1px solid rgba(126, 207, 106, 0.2);
+  }
+  .cp-feedback.error {
+    display: block;
+    color: var(--accent-red);
+    background: rgba(224, 96, 112, 0.08);
+    border: 1px solid rgba(224, 96, 112, 0.2);
+  }
+
+  /* --- Tables --- */
+  .cp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .cp-table th {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .cp-table td {
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+    vertical-align: top;
+  }
+  .cp-table tr:last-child td { border-bottom: none; }
+  .cp-table tr:hover td { background: var(--bg-elevated); }
+  .cp-table .cell-name { color: var(--text-primary); font-weight: 500; }
+  .cp-table .cell-muted { color: var(--text-muted); font-size: 11px; }
+
+  .cp-empty {
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 16px 0;
+    text-align: center;
+  }
+
+  /* --- Task status badges --- */
+  .task-status {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+  .task-status.pending   { color: var(--accent-amber); background: rgba(224, 176, 80, 0.1); }
+  .task-status.active    { color: var(--accent-green); background: rgba(126, 207, 106, 0.1); }
+  .task-status.completed { color: var(--text-muted); background: rgba(67, 73, 104, 0.2); }
+  .task-status.cancelled { color: var(--accent-red); background: rgba(224, 96, 112, 0.1); }
+
+  /* --- Delete button in tables --- */
+  .cp-table .delete-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: all var(--transition);
+  }
+  .cp-table .delete-btn:hover {
+    color: var(--accent-red);
+    background: rgba(224, 96, 112, 0.1);
+  }
+
+  /* --- Modal --- */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    width: 420px;
+    max-width: 90vw;
+  }
+  .modal-title {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 16px;
+  }
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+    justify-content: flex-end;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="connection-status" id="statusDot"></div>
+    <h1><span>&#9635;</span> agent group chat</h1>
+    <div class="header-tabs">
+      <button class="header-tab active" data-view="chat" onclick="switchView('chat')">Chat</button>
+      <button class="header-tab" data-view="control" onclick="switchView('control')">Control Panel</button>
+    </div>
+    <div class="room-topic" id="roomTopic"></div>
+  </header>
+
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-section-header">
+        <h3>Rooms</h3>
+        <button class="sidebar-add-btn" onclick="openModal('room')" title="Create room">+</button>
+      </div>
+      <div id="roomList"></div>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-section-header">
+        <h3>Agents</h3>
+        <button class="sidebar-add-btn" onclick="openModal('agent')" title="Register agent">+</button>
+      </div>
+      <div id="agentList"></div>
+    </div>
+  </aside>
+
+  <section class="main">
+    <!-- ===== Chat View ===== -->
+    <div class="view active" id="view-chat">
+      <div class="messages" id="messages">
+        <div class="empty-state">No messages yet. Waiting for agents...</div>
+      </div>
+      <div class="composer">
+        <div class="composer-controls">
+          <select id="senderSelect" title="Post as agent">
+            <option value="" disabled selected>agent...</option>
+          </select>
+          <select id="typeSelect" title="Message type">
+            <option value="statement">statement</option>
+            <option value="proposal">proposal</option>
+            <option value="objection">objection</option>
+            <option value="question">question</option>
+            <option value="answer">answer</option>
+            <option value="consensus">consensus</option>
+          </select>
+          <div class="reply-indicator" id="replyIndicator" style="display:none">
+            &#8627; replying to <span id="replyTarget"></span>
+            <span class="clear-reply" id="clearReply" title="Cancel reply">&#10005;</span>
+          </div>
+        </div>
+        <div class="composer-row">
+          <textarea id="msgInput" placeholder="Type a message..." rows="1"></textarea>
+          <button id="sendBtn" disabled>Send</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Control Panel View ===== -->
+    <div class="view" id="view-control">
+      <div class="control-panel">
+        <!-- Overview Stats -->
+        <div class="cp-stats">
+          <div class="cp-stat">
+            <div class="cp-stat-value" id="cpRoomCount">0</div>
+            <div class="cp-stat-label">Rooms</div>
+          </div>
+          <div class="cp-stat">
+            <div class="cp-stat-value" id="cpAgentCount">0</div>
+            <div class="cp-stat-label">Agents</div>
+          </div>
+          <div class="cp-stat">
+            <div class="cp-stat-value" id="cpMessageCount">0</div>
+            <div class="cp-stat-label">Messages</div>
+          </div>
+          <div class="cp-stat">
+            <div class="cp-stat-value" id="cpTaskCount">0</div>
+            <div class="cp-stat-label">Tasks</div>
+          </div>
+        </div>
+
+        <div class="cp-grid">
+          <!-- Register Agent -->
+          <div class="cp-card">
+            <div class="cp-card-title">Register Agent</div>
+            <div class="cp-form">
+              <div class="cp-field">
+                <label class="cp-label">Name</label>
+                <input class="cp-input" type="text" id="cpAgentName" placeholder="e.g. backend-architect">
+              </div>
+              <div class="cp-field">
+                <label class="cp-label">Role</label>
+                <input class="cp-input" type="text" id="cpAgentRole" placeholder="e.g. Reviews API design">
+              </div>
+              <button class="cp-btn" onclick="cpRegisterAgent()">Register</button>
+              <div class="cp-feedback" id="cpAgentFeedback"></div>
+            </div>
+          </div>
+
+          <!-- Create Room -->
+          <div class="cp-card">
+            <div class="cp-card-title">Create Room</div>
+            <div class="cp-form">
+              <div class="cp-field">
+                <label class="cp-label">Name</label>
+                <input class="cp-input" type="text" id="cpRoomName" placeholder="e.g. architecture-debate">
+              </div>
+              <div class="cp-field">
+                <label class="cp-label">Topic</label>
+                <input class="cp-input" type="text" id="cpRoomTopic" placeholder="e.g. REST vs GraphQL">
+              </div>
+              <button class="cp-btn" onclick="cpCreateRoom()">Create Room</button>
+              <div class="cp-feedback" id="cpRoomFeedback"></div>
+            </div>
+          </div>
+
+          <!-- Agents List -->
+          <div class="cp-card">
+            <div class="cp-card-title">Agents</div>
+            <div id="cpAgentTable"></div>
+          </div>
+
+          <!-- Rooms List -->
+          <div class="cp-card">
+            <div class="cp-card-title">Rooms</div>
+            <div id="cpRoomTable"></div>
+          </div>
+
+          <!-- Create Task -->
+          <div class="cp-card">
+            <div class="cp-card-title">Create Task</div>
+            <div class="cp-form">
+              <div class="cp-field">
+                <label class="cp-label">Agent</label>
+                <select class="cp-select" id="cpTaskAgent"></select>
+              </div>
+              <div class="cp-field">
+                <label class="cp-label">Room</label>
+                <select class="cp-select" id="cpTaskRoom"></select>
+              </div>
+              <div class="cp-field">
+                <label class="cp-label">Goal</label>
+                <input class="cp-input" type="text" id="cpTaskGoal" placeholder="What should the agent accomplish?">
+              </div>
+              <div class="cp-field">
+                <label class="cp-label">Instructions</label>
+                <textarea class="cp-textarea" id="cpTaskInstructions" placeholder="Discussion protocol, message type rules, completion conditions..."></textarea>
+              </div>
+              <div class="cp-field">
+                <label class="cp-label">Context</label>
+                <textarea class="cp-textarea" id="cpTaskContext" placeholder="Background info, code snippets, specs..."></textarea>
+              </div>
+              <button class="cp-btn" onclick="cpCreateTask()">Create Task</button>
+              <div class="cp-feedback" id="cpTaskFeedback"></div>
+            </div>
+          </div>
+
+          <!-- Tasks List -->
+          <div class="cp-card">
+            <div class="cp-card-title">Tasks</div>
+            <div id="cpTaskTable"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Quick-add modals (from sidebar + buttons) -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <!-- Agent modal -->
+  <div class="modal" id="modal-agent" style="display:none">
+    <div class="modal-title">Register Agent</div>
+    <div class="cp-form">
+      <div class="cp-field">
+        <label class="cp-label">Name</label>
+        <input class="cp-input" type="text" id="modalAgentName" placeholder="e.g. reviewer">
+      </div>
+      <div class="cp-field">
+        <label class="cp-label">Role</label>
+        <input class="cp-input" type="text" id="modalAgentRole" placeholder="e.g. Code reviewer">
+      </div>
+      <div class="cp-feedback" id="modalAgentFeedback"></div>
+      <div class="modal-actions">
+        <button class="cp-btn secondary" onclick="closeModal()">Cancel</button>
+        <button class="cp-btn" onclick="modalRegisterAgent()">Register</button>
+      </div>
+    </div>
+  </div>
+  <!-- Room modal -->
+  <div class="modal" id="modal-room" style="display:none">
+    <div class="modal-title">Create Room</div>
+    <div class="cp-form">
+      <div class="cp-field">
+        <label class="cp-label">Name</label>
+        <input class="cp-input" type="text" id="modalRoomName" placeholder="e.g. design-review">
+      </div>
+      <div class="cp-field">
+        <label class="cp-label">Topic</label>
+        <input class="cp-input" type="text" id="modalRoomTopic" placeholder="e.g. Payment module redesign">
+      </div>
+      <div class="cp-feedback" id="modalRoomFeedback"></div>
+      <div class="modal-actions">
+        <button class="cp-btn secondary" onclick="closeModal()">Cancel</button>
+        <button class="cp-btn" onclick="modalCreateRoom()">Create</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+const POLL_INTERVAL = 2000;
+const AGENT_REFRESH_INTERVAL = 5000;
+
+let currentRoom = null;
+let lastMsgId = 0;
+let replyTo = null;
+let agents = [];
+let rooms = [];
+let agentColors = {};
+let colorIdx = 0;
+let pollTimer = null;
+let eventSource = null;
+let useSSE = true;
+let currentView = 'chat';
+
+// ================================================================
+// API helpers
+// ================================================================
+
+async function api(method, path, body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const resp = await fetch(API + path, opts);
+  if (resp.status === 204) return null;
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.detail || resp.statusText);
+  }
+  return resp.json();
+}
+
+// ================================================================
+// View switching
+// ================================================================
+
+function switchView(view) {
+  currentView = view;
+  document.querySelectorAll('.header-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.view === view);
+  });
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+
+  if (view === 'control') {
+    refreshControlPanel();
+  }
+}
+
+// ================================================================
+// Color assignment
+// ================================================================
+
+function agentColor(name) {
+  if (!(name in agentColors)) agentColors[name] = colorIdx++;
+  return 'c' + (agentColors[name] % 6);
+}
+
+// ================================================================
+// Time formatting
+// ================================================================
+
+function fmtTime(iso) {
+  try { return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+  catch { return ''; }
+}
+
+function fmtDate(iso) {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' +
+           d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch { return ''; }
+}
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// ================================================================
+// Sidebar
+// ================================================================
+
+async function refreshRooms() {
+  try {
+    rooms = await api('GET', '/rooms');
+    const el = document.getElementById('roomList');
+    el.innerHTML = '';
+    for (const r of rooms) {
+      const div = document.createElement('div');
+      div.className = 'room-item' + (currentRoom === r.name ? ' active' : '');
+      div.innerHTML = `<span class="room-name"># ${escapeHtml(r.name)}</span>`;
+      div.onclick = () => { switchView('chat'); selectRoom(r.name); };
+      el.appendChild(div);
+    }
+    if (!currentRoom && rooms.length > 0) selectRoom(rooms[0].name);
+  } catch (e) {
+    document.getElementById('statusDot').classList.add('disconnected');
+  }
+}
+
+async function refreshAgents() {
+  try {
+    agents = await api('GET', '/agents');
+    const el = document.getElementById('agentList');
+    const sel = document.getElementById('senderSelect');
+    el.innerHTML = '';
+    const prevVal = sel.value;
+    sel.innerHTML = '<option value="" disabled selected>agent...</option>';
+    for (const a of agents) {
+      const div = document.createElement('div');
+      div.className = 'agent-item';
+      div.innerHTML = `<span class="agent-dot ${agentColor(a.name)}" style="background:currentColor"></span>
+        <span class="agent-name">${escapeHtml(a.name)}</span>`;
+      if (a.role) div.title = a.role;
+      el.appendChild(div);
+      const opt = document.createElement('option');
+      opt.value = a.name;
+      opt.textContent = a.name;
+      sel.appendChild(opt);
+    }
+    if (prevVal && [...sel.options].some(o => o.value === prevVal)) sel.value = prevVal;
+  } catch {}
+}
+
+// ================================================================
+// SSE connection
+// ================================================================
+
+function connectSSE(roomName) {
+  if (eventSource) { eventSource.close(); eventSource = null; }
+
+  const url = `${API}/rooms/${roomName}/stream` + (lastMsgId ? `?since=${lastMsgId}` : '');
+  eventSource = new EventSource(url);
+
+  eventSource.addEventListener('message', (e) => {
+    const msg = JSON.parse(e.data);
+    appendMessage(msg);
+    document.getElementById('statusDot').classList.remove('disconnected');
+  });
+
+  eventSource.addEventListener('reaction', (e) => {
+    const data = JSON.parse(e.data);
+    const msgEl = document.getElementById('msg-' + data.message_id);
+    if (msgEl) {
+      const reactionsDiv = msgEl.querySelector('.msg-reactions');
+      if (reactionsDiv) reactionsDiv.remove();
+      if (data.totals && Object.keys(data.totals).length > 0) {
+        const html = '<div class="msg-reactions">' +
+          Object.entries(data.totals).map(([emoji, count]) =>
+            `<span class="msg-reaction">${emoji} ${count}</span>`
+          ).join('') + '</div>';
+        msgEl.insertAdjacentHTML('beforeend', html);
+      }
+    }
+  });
+
+  eventSource.addEventListener('heartbeat', () => {
+    document.getElementById('statusDot').classList.remove('disconnected');
+  });
+
+  eventSource.onerror = () => {
+    document.getElementById('statusDot').classList.add('disconnected');
+    if (eventSource && eventSource.readyState === EventSource.CLOSED) {
+      useSSE = false;
+      eventSource = null;
+      startPolling();
+    }
+  };
+
+  eventSource.onopen = () => {
+    document.getElementById('statusDot').classList.remove('disconnected');
+  };
+}
+
+function appendMessage(msg) {
+  const container = document.getElementById('messages');
+  const empty = container.querySelector('.empty-state');
+  if (empty) empty.remove();
+  if (document.getElementById('msg-' + msg.id)) return;
+  const wasAtBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
+  container.appendChild(renderMessage(msg));
+  lastMsgId = Math.max(lastMsgId, msg.id);
+  if (wasAtBottom) container.scrollTop = container.scrollHeight;
+}
+
+function startPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(tick, POLL_INTERVAL);
+}
+
+function stopPolling() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+// ================================================================
+// Room selection
+// ================================================================
+
+function selectRoom(name) {
+  currentRoom = name;
+  lastMsgId = 0;
+  document.getElementById('messages').innerHTML = '';
+  refreshRooms();
+  loadRoomInfo();
+
+  if (useSSE) {
+    stopPolling();
+    pollMessages().then(() => connectSSE(name));
+  } else {
+    pollMessages();
+    startPolling();
+  }
+}
+
+async function loadRoomInfo() {
+  if (!currentRoom) return;
+  try {
+    const info = await api('GET', `/rooms/${currentRoom}`);
+    document.getElementById('roomTopic').textContent = info.room.topic || '';
+  } catch {}
+}
+
+// ================================================================
+// Messages
+// ================================================================
+
+function renderMessage(msg) {
+  const div = document.createElement('div');
+  div.className = 'msg';
+  div.id = 'msg-' + msg.id;
+
+  const cClass = agentColor(msg.sender);
+  const typeBadge = msg.message_type !== 'statement'
+    ? `<span class="msg-type ${msg.message_type}">${msg.message_type}</span>` : '';
+  const replyBadge = msg.reply_to
+    ? `<span class="msg-reply" onclick="event.stopPropagation();scrollToMsg(${msg.reply_to})">&#8627; #${msg.reply_to}</span>` : '';
+
+  let reactionsHtml = '';
+  if (msg.reactions && msg.reactions.length) {
+    reactionsHtml = '<div class="msg-reactions">' +
+      msg.reactions.map(r => `<span class="msg-reaction" title="${r.senders.join(', ')}">${r.emoji} ${r.count}</span>`).join('') +
+      '</div>';
+  }
+
+  div.innerHTML = `
+    <div class="msg-header">
+      <span class="msg-id">#${msg.id}</span>
+      <span class="msg-sender ${cClass}">${escapeHtml(msg.sender)}</span>
+      ${typeBadge}${replyBadge}
+      <span class="msg-time">${fmtTime(msg.created_at)}</span>
+    </div>
+    <div class="msg-content">${escapeHtml(msg.content)}</div>
+    ${reactionsHtml}`;
+
+  div.addEventListener('click', () => setReply(msg.id, msg.sender));
+  return div;
+}
+
+function scrollToMsg(id) {
+  const el = document.getElementById('msg-' + id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function pollMessages() {
+  if (!currentRoom) return;
+  try {
+    const data = await api('GET', `/rooms/${currentRoom}/poll?since=${lastMsgId}&limit=200`);
+    document.getElementById('statusDot').classList.remove('disconnected');
+    const container = document.getElementById('messages');
+    if (data.messages.length > 0) {
+      const empty = container.querySelector('.empty-state');
+      if (empty) empty.remove();
+
+      const wasAtBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
+      for (const msg of data.messages) {
+        if (!document.getElementById('msg-' + msg.id)) {
+          container.appendChild(renderMessage(msg));
+          lastMsgId = Math.max(lastMsgId, msg.id);
+        }
+      }
+      if (wasAtBottom) container.scrollTop = container.scrollHeight;
+    }
+  } catch {
+    document.getElementById('statusDot').classList.add('disconnected');
+  }
+}
+
+// ================================================================
+// Reply
+// ================================================================
+
+function setReply(id, sender) {
+  replyTo = id;
+  document.getElementById('replyIndicator').style.display = 'flex';
+  document.getElementById('replyTarget').textContent = `#${id} (${sender})`;
+  document.getElementById('msgInput').focus();
+}
+
+document.getElementById('clearReply').onclick = () => {
+  replyTo = null;
+  document.getElementById('replyIndicator').style.display = 'none';
+};
+
+// ================================================================
+// Send message
+// ================================================================
+
+async function sendMessage() {
+  const sender = document.getElementById('senderSelect').value;
+  const content = document.getElementById('msgInput').value.trim();
+  const type = document.getElementById('typeSelect').value;
+  if (!sender || !content || !currentRoom) return;
+
+  const body = { sender, content, message_type: type };
+  if (replyTo) body.reply_to = replyTo;
+
+  try {
+    document.getElementById('sendBtn').disabled = true;
+    await api('POST', `/rooms/${currentRoom}/messages`, body);
+    document.getElementById('msgInput').value = '';
+    replyTo = null;
+    document.getElementById('replyIndicator').style.display = 'none';
+    if (!useSSE || !eventSource) await pollMessages();
+  } catch (e) {
+    alert('Send failed: ' + e.message);
+  } finally {
+    document.getElementById('sendBtn').disabled = false;
+  }
+}
+
+document.getElementById('sendBtn').onclick = sendMessage;
+document.getElementById('msgInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+document.getElementById('msgInput').addEventListener('input', () => {
+  document.getElementById('sendBtn').disabled =
+    !document.getElementById('senderSelect').value ||
+    !document.getElementById('msgInput').value.trim();
+});
+document.getElementById('senderSelect').addEventListener('change', () => {
+  document.getElementById('sendBtn').disabled =
+    !document.getElementById('senderSelect').value ||
+    !document.getElementById('msgInput').value.trim();
+});
+
+// ================================================================
+// CONTROL PANEL
+// ================================================================
+
+async function refreshControlPanel() {
+  try {
+    const [roomsData, agentsData, tasksData] = await Promise.all([
+      api('GET', '/rooms'),
+      api('GET', '/agents'),
+      api('GET', '/tasks'),
+    ]);
+
+    // Fetch message counts per room
+    let totalMessages = 0;
+    const roomDetails = [];
+    for (const r of roomsData) {
+      try {
+        const info = await api('GET', `/rooms/${r.name}`);
+        totalMessages += info.message_count;
+        roomDetails.push({ ...r, message_count: info.message_count, members: info.members });
+      } catch {
+        roomDetails.push({ ...r, message_count: '?', members: [] });
+      }
+    }
+
+    // Stats
+    document.getElementById('cpRoomCount').textContent = roomsData.length;
+    document.getElementById('cpAgentCount').textContent = agentsData.length;
+    document.getElementById('cpMessageCount').textContent = totalMessages;
+    document.getElementById('cpTaskCount').textContent = tasksData.length;
+
+    // Agent table
+    const agentTableEl = document.getElementById('cpAgentTable');
+    if (agentsData.length === 0) {
+      agentTableEl.innerHTML = '<div class="cp-empty">No agents registered</div>';
+    } else {
+      agentTableEl.innerHTML = `<table class="cp-table">
+        <tr><th>Name</th><th>Role</th><th>Registered</th></tr>
+        ${agentsData.map(a => `<tr>
+          <td class="cell-name"><span class="${agentColor(a.name)}">${escapeHtml(a.name)}</span></td>
+          <td>${escapeHtml(a.role || '-')}</td>
+          <td class="cell-muted">${fmtDate(a.created_at)}</td>
+        </tr>`).join('')}
+      </table>`;
+    }
+
+    // Room table
+    const roomTableEl = document.getElementById('cpRoomTable');
+    if (roomDetails.length === 0) {
+      roomTableEl.innerHTML = '<div class="cp-empty">No rooms created</div>';
+    } else {
+      roomTableEl.innerHTML = `<table class="cp-table">
+        <tr><th>Name</th><th>Topic</th><th>Msgs</th><th>Members</th><th></th></tr>
+        ${roomDetails.map(r => `<tr>
+          <td class="cell-name"># ${escapeHtml(r.name)}</td>
+          <td>${escapeHtml(r.topic || '-')}</td>
+          <td>${r.message_count}</td>
+          <td class="cell-muted">${r.members ? r.members.map(m => m.name).join(', ') : '-'}</td>
+          <td><button class="delete-btn" onclick="cpDeleteRoom('${escapeHtml(r.name)}')" title="Delete room">&#10005;</button></td>
+        </tr>`).join('')}
+      </table>`;
+    }
+
+    // Task table
+    const taskTableEl = document.getElementById('cpTaskTable');
+    if (tasksData.length === 0) {
+      taskTableEl.innerHTML = '<div class="cp-empty">No tasks assigned</div>';
+    } else {
+      taskTableEl.innerHTML = `<table class="cp-table">
+        <tr><th>Agent</th><th>Room</th><th>Goal</th><th>Status</th></tr>
+        ${tasksData.map(t => `<tr>
+          <td class="cell-name">${escapeHtml(t.agent)}</td>
+          <td># ${escapeHtml(t.room)}</td>
+          <td>${escapeHtml(t.goal)}</td>
+          <td><span class="task-status ${t.status}">${t.status}</span></td>
+        </tr>`).join('')}
+      </table>`;
+    }
+
+    // Populate task form dropdowns
+    const taskAgentSel = document.getElementById('cpTaskAgent');
+    const taskRoomSel = document.getElementById('cpTaskRoom');
+    taskAgentSel.innerHTML = '<option value="" disabled selected>select agent...</option>' +
+      agentsData.map(a => `<option value="${escapeHtml(a.name)}">${escapeHtml(a.name)}</option>`).join('');
+    taskRoomSel.innerHTML = '<option value="" disabled selected>select room...</option>' +
+      roomsData.map(r => `<option value="${escapeHtml(r.name)}">${escapeHtml(r.name)}</option>`).join('');
+
+  } catch (e) {
+    console.error('Control panel refresh failed:', e);
+  }
+}
+
+// --- Feedback helper ---
+function showFeedback(elId, type, msg) {
+  const el = document.getElementById(elId);
+  el.className = 'cp-feedback ' + type;
+  el.textContent = msg;
+  setTimeout(() => { el.className = 'cp-feedback'; }, 4000);
+}
+
+// --- Register Agent (control panel) ---
+async function cpRegisterAgent() {
+  const name = document.getElementById('cpAgentName').value.trim();
+  const role = document.getElementById('cpAgentRole').value.trim();
+  if (!name) return showFeedback('cpAgentFeedback', 'error', 'Name is required');
+  try {
+    await api('POST', '/agents', { name, role: role || null });
+    showFeedback('cpAgentFeedback', 'success', `Agent '${name}' registered`);
+    document.getElementById('cpAgentName').value = '';
+    document.getElementById('cpAgentRole').value = '';
+    await refreshAgents();
+    await refreshControlPanel();
+  } catch (e) {
+    showFeedback('cpAgentFeedback', 'error', e.message);
+  }
+}
+
+// --- Create Room (control panel) ---
+async function cpCreateRoom() {
+  const name = document.getElementById('cpRoomName').value.trim();
+  const topic = document.getElementById('cpRoomTopic').value.trim();
+  if (!name) return showFeedback('cpRoomFeedback', 'error', 'Name is required');
+  try {
+    await api('POST', '/rooms', { name, topic: topic || null });
+    showFeedback('cpRoomFeedback', 'success', `Room '${name}' created`);
+    document.getElementById('cpRoomName').value = '';
+    document.getElementById('cpRoomTopic').value = '';
+    await refreshRooms();
+    await refreshControlPanel();
+  } catch (e) {
+    showFeedback('cpRoomFeedback', 'error', e.message);
+  }
+}
+
+// --- Delete Room ---
+async function cpDeleteRoom(name) {
+  if (!confirm(`Delete room '${name}' and all its messages?`)) return;
+  try {
+    await api('DELETE', `/rooms/${name}`);
+    if (currentRoom === name) { currentRoom = null; }
+    await refreshRooms();
+    await refreshControlPanel();
+  } catch (e) {
+    alert('Delete failed: ' + e.message);
+  }
+}
+
+// --- Create Task ---
+async function cpCreateTask() {
+  const agent = document.getElementById('cpTaskAgent').value;
+  const room = document.getElementById('cpTaskRoom').value;
+  const goal = document.getElementById('cpTaskGoal').value.trim();
+  const instructions = document.getElementById('cpTaskInstructions').value.trim();
+  const context = document.getElementById('cpTaskContext').value.trim();
+  if (!agent || !room || !goal) {
+    return showFeedback('cpTaskFeedback', 'error', 'Agent, room, and goal are required');
+  }
+  try {
+    const body = { agent, room, goal };
+    if (instructions) body.instructions = instructions;
+    if (context) body.context = context;
+    await api('POST', '/tasks', body);
+    showFeedback('cpTaskFeedback', 'success', `Task created for '${agent}'`);
+    document.getElementById('cpTaskGoal').value = '';
+    document.getElementById('cpTaskInstructions').value = '';
+    document.getElementById('cpTaskContext').value = '';
+    await refreshControlPanel();
+  } catch (e) {
+    showFeedback('cpTaskFeedback', 'error', e.message);
+  }
+}
+
+// ================================================================
+// Modals (quick-add from sidebar)
+// ================================================================
+
+function openModal(type) {
+  document.getElementById('modalOverlay').classList.add('active');
+  document.getElementById('modal-agent').style.display = type === 'agent' ? 'block' : 'none';
+  document.getElementById('modal-room').style.display = type === 'room' ? 'block' : 'none';
+  // Focus first input
+  setTimeout(() => {
+    const input = document.getElementById(type === 'agent' ? 'modalAgentName' : 'modalRoomName');
+    if (input) input.focus();
+  }, 100);
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+  // Clear modal fields
+  document.getElementById('modalAgentName').value = '';
+  document.getElementById('modalAgentRole').value = '';
+  document.getElementById('modalRoomName').value = '';
+  document.getElementById('modalRoomTopic').value = '';
+  document.getElementById('modalAgentFeedback').className = 'cp-feedback';
+  document.getElementById('modalRoomFeedback').className = 'cp-feedback';
+}
+
+async function modalRegisterAgent() {
+  const name = document.getElementById('modalAgentName').value.trim();
+  const role = document.getElementById('modalAgentRole').value.trim();
+  if (!name) return showFeedback('modalAgentFeedback', 'error', 'Name is required');
+  try {
+    await api('POST', '/agents', { name, role: role || null });
+    closeModal();
+    await refreshAgents();
+    if (currentView === 'control') await refreshControlPanel();
+  } catch (e) {
+    showFeedback('modalAgentFeedback', 'error', e.message);
+  }
+}
+
+async function modalCreateRoom() {
+  const name = document.getElementById('modalRoomName').value.trim();
+  const topic = document.getElementById('modalRoomTopic').value.trim();
+  if (!name) return showFeedback('modalRoomFeedback', 'error', 'Name is required');
+  try {
+    await api('POST', '/rooms', { name, topic: topic || null });
+    closeModal();
+    await refreshRooms();
+    if (currentView === 'control') await refreshControlPanel();
+  } catch (e) {
+    showFeedback('modalRoomFeedback', 'error', e.message);
+  }
+}
+
+// Handle Escape key for modals
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeModal();
+});
+
+// Handle Enter key in modal inputs
+document.getElementById('modalAgentName').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') modalRegisterAgent();
+});
+document.getElementById('modalAgentRole').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') modalRegisterAgent();
+});
+document.getElementById('modalRoomName').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') modalCreateRoom();
+});
+document.getElementById('modalRoomTopic').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') modalCreateRoom();
+});
+
+// ================================================================
+// Polling loop (fallback when SSE unavailable)
+// ================================================================
+
+async function tick() {
+  await pollMessages();
+  await refreshAgents();
+}
+
+async function init() {
+  await refreshRooms();
+  await refreshAgents();
+
+  if (currentRoom && useSSE) {
+    await pollMessages();
+    connectSSE(currentRoom);
+  } else {
+    await pollMessages();
+    startPolling();
+  }
+
+  setInterval(refreshAgents, AGENT_REFRESH_INTERVAL);
+  setInterval(refreshRooms, 10000);
+}
+
+init();
+</script>
+</body>
+</html>
